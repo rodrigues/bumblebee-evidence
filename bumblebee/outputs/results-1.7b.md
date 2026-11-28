@@ -9,4 +9,4 @@
 | talker's first code, teacher forced | 399 of 399 |
 | code predictor's codes, teacher forced | 5985 of 5985 |
 | waveform of the reference codes, every 2000th sample | max abs difference 1.6e-6 |
-| time to generate on the CPU | 77.5 s for 32.0 s of audio (reference 38.7 s) |
+| time to generate on the CPU | 74.8 s for 32.0 s of audio (reference 38.7 s) |

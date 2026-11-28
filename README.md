@@ -4,7 +4,7 @@ This repository backs the change that lets Elixir speak text with Qwen3-TTS in B
 
 - `Bumblebee.Audio.Qwen3TTS`, with the talker, which predicts the first code of each frame, as `:for_speech_generation`, and the code predictor, which predicts the other codes of the frame, as `:code_predictor`, both from one checkpoint.
 - `Bumblebee.Audio.Qwen3TTSTokenizer`, the speech tokenizer's decoder, which turns frames of codes into a 24 kHz waveform, as `:decoder`.
-- `Bumblebee.Audio.TextToSpeechQwen3TTS`, which builds the voice design prompt and generates frames greedily or by sampling.
+- `Bumblebee.Audio.TextToSpeechQwen3TTS`, which builds the voice design prompt and generates frames greedily or by sampling, each frame in one compiled call after the talker's.
 
 The reference is qwen-tts 0.1.1, Qwen's own package, on transformers 4.57.3: transformers has no Qwen3-TTS model.
 
@@ -52,8 +52,8 @@ qwen-tts samples by default, which is what [`speak.exs`](bumblebee/speak.exs) do
 
 | Type | MLX_ENABLE_TF32 | Frames identical | Per frame | Speed |
 |---|---|---|---|---|
-| float32 | 0 | all 399 | 83.9 ms | 0.95 times real time |
-| bfloat16 | default | none | 46.1 ms | 1.7 times real time |
+| float32 | 0 | all 399 | 87.5 ms | 0.91 times real time |
+| bfloat16 | default | none | 42.0 ms | 1.9 times real time |
 
 A frame is 80 ms of audio.
 In bfloat16 the first code already differs from float32's, so bfloat16 is judged by what it says instead.
@@ -62,17 +62,20 @@ In bfloat16 the first code already differs from float32's, so bfloat16 is judged
 
 | Sample | Audio | Generation |
 |---|---|---|
-| [pt-narrator](bumblebee/outputs/speak-pt-narrator.wav) | 11.2 s | 17.0 s |
-| [en-narrator](bumblebee/outputs/speak-en-narrator.wav) | 8.6 s | 13.1 s |
+| [pt-narrator](bumblebee/outputs/speak-pt-narrator.wav) | 10.9 s | 6.1 s |
+| [en-narrator](bumblebee/outputs/speak-en-narrator.wav) | 8.2 s | 4.7 s |
 
 Whisper large-v3-turbo transcribes both word for word.
-Sampling takes about 120 ms per frame against greedy's 46 ms; I have not profiled the difference, and I expect it is the 16 round trips to the host in each frame.
+
+[`bench.exs`](bumblebee/bench.exs) times 100 frames after a first run that compiles ([`bench.txt`](bumblebee/outputs/bench.txt)): 39.6 ms per frame greedy and 41.9 ms sampling.
+Sampling used to take about 120 ms per frame, because drawing random numbers costs about 5 ms a call on EMLX and each frame drew 16 times; each frame now draws all its numbers in one call, and samples with the Gumbel-max trick, the argmax of the logits plus -log(-log(u)) noise.
+qwen-tts in PyTorch on the same GPU samples at about real time.
 
 ## Not done
 
 - Voice cloning: the Base checkpoints need the speech tokenizer's encoder and a speaker encoder, which are not implemented.
 - Decoding more than 300 frames: qwen-tts decodes long speech in chunks of 300 frames with 25 frames of context, and Bumblebee decodes in one pass, which differs from it beyond 300 frames.
-- A serving, and generation in one compiled loop.
+- A serving, and generating all the frames in one compiled loop: the loop over frames is in Elixir, with one talker call and one frame call each.
 - Batches of more than one text.
 
 ## Reproduce
@@ -86,6 +89,7 @@ BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/snapshot elixir bumblebee_1_7b
 MLX_ENABLE_TF32=0 TYPE=f32 BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/snapshot elixir emlx_1_7b.exs
 TYPE=bf16 BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/snapshot elixir emlx_1_7b.exs
 BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/snapshot elixir speak.exs
+BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/snapshot elixir bench.exs > outputs/bench.txt
 ```
 
 The 1.7B scripts read the checkpoint from a local snapshot, so download `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` first with `hf download`.

@@ -2,5 +2,5 @@
 
 | Sample | Audio | Generation | Decoding |
 |---|---|---|---|
-| pt-narrator | 11.2 s | 17.0 s | 0.0 s |
-| en-narrator | 8.6 s | 13.1 s | 0.0 s |
+| pt-narrator | 10.9 s | 6.1 s | 0.0 s |
+| en-narrator | 8.2 s | 4.7 s | 0.0 s |
