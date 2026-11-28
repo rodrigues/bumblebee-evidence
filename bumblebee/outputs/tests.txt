@@ -1,0 +1,17 @@
+To run multi-device tests: XLA_FLAGS=--xla_force_host_platform_device_count=2 mix test
+To run tests without hitting the network: BUMBLEBEE_OFFLINE=true mix test
+Running ExUnit with seed: 217462, max_cases: 1
+Excluding tags: [:slow, :multi_device]
+
+
+Bumblebee.Audio.Qwen3TTSTokenizerLocalTest [test/bumblebee/audio/qwen3_tts_tokenizer_local_test.exs]
+  * test :decoder [L#8]  * test :decoder (1290.1ms) [L#8]
+
+Bumblebee.Audio.Qwen3TTSLocalTest [test/bumblebee/audio/qwen3_tts_local_test.exs]
+  * test generates the codes of a designed voice greedily [L#90]  * test generates the codes of a designed voice greedily (3384.1ms) [L#90]
+  * test :for_speech_generation [L#10]  * test :for_speech_generation (650.8ms) [L#10]
+  * test :code_predictor [L#63]  * test :code_predictor (44.8ms) [L#63]
+
+Finished in 5.3 seconds (5.3s async, 0.00s sync)
+
+Result: 4 passed
