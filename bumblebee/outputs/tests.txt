@@ -1,30 +1,30 @@
 To run multi-device tests: XLA_FLAGS=--xla_force_host_platform_device_count=2 mix test
 To run tests without hitting the network: BUMBLEBEE_OFFLINE=true mix test
-Running ExUnit with seed: 506320, max_cases: 1
+Running ExUnit with seed: 922042, max_cases: 1
 Excluding tags: [:multi_device]
 Including tags: [:slow]
 
 
 Bumblebee.Audio.Qwen3TTSFeaturizerLocalTest [test/bumblebee/audio/qwen3_tts_featurizer_local_test.exs]
-  * test the log mel spectrogram of a recording [L#6]  * test the log mel spectrogram of a recording (761.6ms) [L#6]
+  * test the log mel spectrogram of a recording [L#6]  * test the log mel spectrogram of a recording (743.1ms) [L#6]
 
 Bumblebee.Audio.Qwen3TTSTokenizerLocalTest [test/bumblebee/audio/qwen3_tts_tokenizer_local_test.exs]
-  * test :decoder [L#8]  * test :decoder (1243.9ms) [L#8]
-  * test :encoder [L#59]  * test :encoder (1025.0ms) [L#59]
+  * test :decoder [L#8]  * test :decoder (1247.0ms) [L#8]
+  * test :encoder [L#59]  * test :encoder (1060.4ms) [L#59]
 
 Bumblebee.Audio.Qwen3TTSLocalTest [test/bumblebee/audio/qwen3_tts_local_test.exs]
-  * test :for_speech_generation [L#41]  * test :for_speech_generation (816.0ms) [L#41]
-  * test cloning a voice from the speaker embedding alone [L#220]  * test cloning a voice from the speaker embedding alone (3386.4ms) [L#220]
-  * test generates the codes of a designed voice greedily [L#121]  * test generates the codes of a designed voice greedily (1530.3ms) [L#121]
-  * test cloning a voice fully, from a recording longer than the text [L#281]  * test cloning a voice fully, from a recording longer than the text (1816.8ms) [L#281]
-  * test cloning a voice :speaker_encoder [L#203]  * test cloning a voice :speaker_encoder (56.4ms) [L#203]
-  * test :code_predictor [L#94]  * test :code_predictor (81.1ms) [L#94]
-  * test cloning a voice fully, from a recording shorter than the text [L#250]  * test cloning a voice fully, from a recording shorter than the text (1800.2ms) [L#250]
+  * test :for_speech_generation [L#41]  * test :for_speech_generation (869.5ms) [L#41]
+  * test cloning a voice fully, from a recording shorter than the text [L#250]  * test cloning a voice fully, from a recording shorter than the text (46548.9ms) [L#250]
+  * test cloning a voice from the speaker embedding alone [L#220]  * test cloning a voice from the speaker embedding alone (1908.0ms) [L#220]
+  * test generates the codes of a designed voice greedily [L#121]  * test generates the codes of a designed voice greedily (1936.4ms) [L#121]
+  * test cloning a voice fully, from a recording longer than the text [L#281]  * test cloning a voice fully, from a recording longer than the text (2235.7ms) [L#281]
+  * test cloning a voice :speaker_encoder [L#203]  * test cloning a voice :speaker_encoder (73.5ms) [L#203]
+  * test :code_predictor [L#94]  * test :code_predictor (98.5ms) [L#94]
 
 Bumblebee.Audio.TextToSpeechQwen3TTSLocalTest [test/bumblebee/audio/text_to_speech_qwen3_tts_local_test.exs]
-  * test speaks a text in a designed voice [L#8]  * test speaks a text in a designed voice (10207.0ms) [L#8]
-  * test clones the voice of a recording [L#95]  * test clones the voice of a recording (3751.3ms) [L#95]
+  * test speaks a text in a designed voice [L#8]  * test speaks a text in a designed voice (9697.6ms) [L#8]
+  * test clones the voice of a recording [L#95]  * test clones the voice of a recording (6089.7ms) [L#95]
 
-Finished in 26.4 seconds (12.5s async, 13.9s sync)
+Finished in 72.5 seconds (56.7s async, 15.7s sync)
 
 Result: 12 passed
