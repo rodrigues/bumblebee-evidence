@@ -62,15 +62,31 @@ Two details are not visible in the code at first sight:
 - Mimi's encoder transformer is configured with a sliding window, of 250 positions in the real checkpoint and 4 in the tiny one, but transformers' Mimi applies no window: Bumblebee matches it over 19 positions with plain causal attention.
 - qwen-tts clones with the text fed one token per frame by default, where voice design puts the whole text in the prompt, so generation takes the text left from the prompt and adds it to the frames, then the padding token.
 
-[`reference_clone_1_7b.py`](bumblebee/reference_clone_1_7b.py) clones the voice of [`designed-voice.wav`](bumblebee/inputs/designed-voice.wav), 10.6 s designed with VoiceDesign, greedily in float32 on the CPU, and [`clone_1_7b.exs`](bumblebee/clone_1_7b.exs) does the same in Bumblebee on EXLA ([`results-clone-1.7b.md`](bumblebee/outputs/results-clone-1.7b.md)):
+Two voices are cloned, both designed with VoiceDesign so that no real person's voice is in the repository:
 
-| Check | Result |
-|---|---|
-| prompt and transcript token ids | identical |
-| speaker embedding | within 1.1e-5, with values up to 15.6 |
-| the clip's codes | all 2112 identical, 132 frames of 16 |
-| greedy frames, fully | all 96 identical |
-| greedy frames, from the embedding alone | the first 399 identical; both ran to the limit of 400 frames |
+- [`designed-man.wav`](bumblebee/inputs/designed-man.wav), 10.6 s, a soft-spoken hobo from Mississippi, made in bfloat16 on the GPU for another project.
+- [`designed-woman.wav`](bumblebee/inputs/designed-woman.wav), 6.6 s, a gravelly diner waitress from Brooklyn, made by [`design_voice_1_7b.py`](bumblebee/design_voice_1_7b.py) in float32 on the CPU from a fixed seed.
+
+[`reference_clone_1_7b.py`](bumblebee/reference_clone_1_7b.py) clones each voice greedily in float32 on the CPU, saying the same sentence, and [`clone_1_7b.exs`](bumblebee/clone_1_7b.exs) does the same in Bumblebee on EXLA ([`results-clone-1.7b.md`](bumblebee/outputs/results-clone-1.7b.md)):
+
+| Check | Man | Woman |
+|---|---|---|
+| prompt and transcript token ids | identical | identical |
+| speaker embedding, with values up to 15.6 | within 1.1e-5 | within 4.0e-6 |
+| the clip's codes, frames of 16 | all 2112 identical, 132 frames | all 1328 identical, 83 frames |
+| greedy frames, fully | all 96 identical | all 79 identical |
+| greedy frames, from the embedding alone | the first 399 identical; both ran to the limit of 400 frames | all 89 identical |
+
+Each clone is decoded to audio by Bumblebee and by qwen-tts, and each pair of 16-bit files agrees to within 1 step, except the woman's full clone, within 4 steps, about 1.2e-4:
+
+| Clone | Bumblebee | qwen-tts |
+|---|---|---|
+| man, fully | [clone-designed-man-full-1.7b.wav](bumblebee/outputs/clone-designed-man-full-1.7b.wav) | [reference-clone-designed-man-full-1.7b.wav](bumblebee/outputs/reference-clone-designed-man-full-1.7b.wav) |
+| man, from the embedding alone | [clone-designed-man-embedding-1.7b.wav](bumblebee/outputs/clone-designed-man-embedding-1.7b.wav) | [reference-clone-designed-man-embedding-1.7b.wav](bumblebee/outputs/reference-clone-designed-man-embedding-1.7b.wav) |
+| woman, fully | [clone-designed-woman-full-1.7b.wav](bumblebee/outputs/clone-designed-woman-full-1.7b.wav) | [reference-clone-designed-woman-full-1.7b.wav](bumblebee/outputs/reference-clone-designed-woman-full-1.7b.wav) |
+| woman, from the embedding alone | [clone-designed-woman-embedding-1.7b.wav](bumblebee/outputs/clone-designed-woman-embedding-1.7b.wav) | [reference-clone-designed-woman-embedding-1.7b.wav](bumblebee/outputs/reference-clone-designed-woman-embedding-1.7b.wav) |
+
+From the embedding alone, the man's clone runs on past the sentence to the 400-frame limit in both, and the woman's stops on its own.
 
 The audio must be at 24 kHz: qwen-tts resamples with soxr, which Nx cannot match exactly, so resampling is left to the caller.
 
@@ -118,6 +134,7 @@ TYPE=bf16 BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/snapshot elixir emlx
 BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/snapshot elixir speak.exs
 BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/snapshot elixir bench.exs > outputs/bench.txt
 uv run reference_clone.py
+uv run design_voice_1_7b.py path/to/snapshot
 uv run reference_clone_1_7b.py path/to/base-snapshot
 BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/base-snapshot elixir clone_1_7b.exs
 ```
