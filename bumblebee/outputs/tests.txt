@@ -1,17 +1,21 @@
 To run multi-device tests: XLA_FLAGS=--xla_force_host_platform_device_count=2 mix test
 To run tests without hitting the network: BUMBLEBEE_OFFLINE=true mix test
-Running ExUnit with seed: 891033, max_cases: 1
-Excluding tags: [:slow, :multi_device]
+Running ExUnit with seed: 371707, max_cases: 1
+Excluding tags: [:multi_device]
+Including tags: [:slow]
 
 
 Bumblebee.Audio.Qwen3TTSTokenizerLocalTest [test/bumblebee/audio/qwen3_tts_tokenizer_local_test.exs]
-  * test :decoder [L#8]  * test :decoder (1284.0ms) [L#8]
+  * test :decoder [L#8]  * test :decoder (2260.2ms) [L#8]
 
 Bumblebee.Audio.Qwen3TTSLocalTest [test/bumblebee/audio/qwen3_tts_local_test.exs]
-  * test :for_speech_generation [L#10]  * test :for_speech_generation (737.4ms) [L#10]
-  * test :code_predictor [L#63]  * test :code_predictor (550.6ms) [L#63]
-  * test generates the codes of a designed voice greedily [L#90]  * test generates the codes of a designed voice greedily (2137.6ms) [L#90]
+  * test :code_predictor [L#63]  * test :code_predictor (1140.9ms) [L#63]
+  * test generates the codes of a designed voice greedily [L#90]  * test generates the codes of a designed voice greedily (4587.8ms) [L#90]
+  * test :for_speech_generation [L#10]  * test :for_speech_generation (1289.1ms) [L#10]
 
-Finished in 4.7 seconds (4.7s async, 0.00s sync)
+Bumblebee.Audio.TextToSpeechQwen3TTSLocalTest [test/bumblebee/audio/text_to_speech_qwen3_tts_local_test.exs]
+  * test speaks a text in a designed voice [L#8]  * test speaks a text in a designed voice (7563.1ms) [L#8]
 
-Result: 4 passed
+Finished in 16.8 seconds (9.2s async, 7.5s sync)
+
+Result: 5 passed
