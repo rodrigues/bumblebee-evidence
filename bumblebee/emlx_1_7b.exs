@@ -28,8 +28,8 @@ type = String.to_atom(System.fetch_env!("TYPE"))
 
 {:ok, talker} = Bumblebee.load_model({:local, snapshot}, type: type)
 {:ok, predictor} = Bumblebee.load_model({:local, snapshot}, architecture: :code_predictor, type: type)
-{text_ids, codec_ids} = TextToSpeechQwen3TTS.prompt(talker.spec, reference["input_ids"], reference["instruct_ids"], "portuguese")
-generate = fn max -> TextToSpeechQwen3TTS.generate(talker, predictor, text_ids, codec_ids, max_new_tokens: max, strategy: :greedy, compiler: Compiler) end
+prompt = TextToSpeechQwen3TTS.prompt(talker.spec, reference["input_ids"], reference["instruct_ids"], "portuguese")
+generate = fn max -> TextToSpeechQwen3TTS.generate(talker, predictor, prompt, max_new_tokens: max, strategy: :greedy, compiler: Compiler) end
 
 # The first run compiles the models
 generate.(2)

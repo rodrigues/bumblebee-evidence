@@ -1,10 +1,11 @@
 # Qwen3-TTS in Bumblebee: evidence
 
-This repository backs the change that lets Elixir speak text with Qwen3-TTS in Bumblebee, on branch `qwen3-tts`, from `main`:
+This repository backs the change that lets Elixir speak text with Qwen3-TTS in Bumblebee, on branch `qwen3-tts`, from `main`, and the change that clones a voice with it, on branch `qwen3-tts-clone`, from `qwen3-tts`:
 
 - `Bumblebee.Audio.Qwen3TTS`, with the talker, which predicts the first code of each frame, as `:for_speech_generation`, and the code predictor, which predicts the other codes of the frame, as `:code_predictor`, both from one checkpoint.
 - `Bumblebee.Audio.Qwen3TTSTokenizer`, the speech tokenizer's decoder, which turns frames of codes into a 24 kHz waveform, as `:decoder`.
 - `Bumblebee.Audio.TextToSpeechQwen3TTS`, which builds the voice design prompt and generates frames greedily or by sampling, each frame in one compiled call after the talker's.
+- For cloning, the speaker encoder of the Base checkpoints, as `:speaker_encoder`, with `Bumblebee.Audio.Qwen3TTSFeaturizer` for its mel spectrogram; the speech tokenizer's encoder, from Kyutai's Mimi codec, as `:encoder`; and the clone prompts, from the speaker embedding alone or fully, from a recording's codes and transcript.
 
 The reference is qwen-tts 0.1.1, Qwen's own package, on transformers 4.57.3: transformers has no Qwen3-TTS model.
 
@@ -46,6 +47,33 @@ The checkpoint has no `tokenizer.json`, so the script uses `Qwen/Qwen3-0.6B`'s, 
 Greedy decoding is a poor way to speak: both qwen-tts and Bumblebee drop the end of the sentence and run on for 20 seconds without speech, to the limit of 400 frames.
 qwen-tts samples by default, which is what [`speak.exs`](bumblebee/speak.exs) does.
 
+## Cloning a voice
+
+[`reference_clone.py`](bumblebee/reference_clone.py) builds a tiny random Base checkpoint, gives the tiny speech tokenizer a random encoder in place of the one `reference.py` made, which could not quantize, and records outputs in [`reference-clone.json`](bumblebee/outputs/reference-clone.json).
+The decoder's parameters are unchanged, and its test still passes.
+
+| Checkpoint | Exercises |
+|---|---|
+| [tiny-random-Qwen3TTSForConditionalGeneration-base](bumblebee/checkpoints/tiny-random-Qwen3TTSForConditionalGeneration-base) | the speaker embedding of a 0.3 s waveform's mel spectrogram, the prompt and 11 greedy frames from the embedding alone, and fully from a recording both shorter and longer than the text |
+| [tiny-random-Qwen3TTSTokenizerV2Model](bumblebee/checkpoints/tiny-random-Qwen3TTSTokenizerV2Model) | the encoder on 221 samples, not a whole number of frames, whose transformer sees 19 positions |
+
+Two details are not visible in the code at first sight:
+
+- Mimi's encoder transformer is configured with a sliding window, of 250 positions in the real checkpoint and 4 in the tiny one, but transformers' Mimi applies no window: Bumblebee matches it over 19 positions with plain causal attention.
+- qwen-tts clones with the text fed one token per frame by default, where voice design puts the whole text in the prompt, so generation takes the text left from the prompt and adds it to the frames, then the padding token.
+
+[`reference_clone_1_7b.py`](bumblebee/reference_clone_1_7b.py) clones the voice of [`designed-voice.wav`](bumblebee/inputs/designed-voice.wav), 10.6 s designed with VoiceDesign, greedily in float32 on the CPU, and [`clone_1_7b.exs`](bumblebee/clone_1_7b.exs) does the same in Bumblebee on EXLA ([`results-clone-1.7b.md`](bumblebee/outputs/results-clone-1.7b.md)):
+
+| Check | Result |
+|---|---|
+| prompt and transcript token ids | identical |
+| speaker embedding | within 1.1e-5, with values up to 15.6 |
+| the clip's codes | all 2112 identical, 132 frames of 16 |
+| greedy frames, fully | all 96 identical |
+| greedy frames, from the embedding alone | the first 399 identical; both ran to the limit of 400 frames |
+
+The audio must be at 24 kHz: qwen-tts resamples with soxr, which Nx cannot match exactly, so resampling is left to the caller.
+
 ## Speed on the GPU
 
 [`emlx_1_7b.exs`](bumblebee/emlx_1_7b.exs) repeats the greedy run on EMLX ([`results-emlx-1.7b.md`](bumblebee/outputs/results-emlx-1.7b.md)):
@@ -73,7 +101,6 @@ qwen-tts in PyTorch on the same GPU samples at about real time.
 
 ## Not done
 
-- Voice cloning: the Base checkpoints need the speech tokenizer's encoder and a speaker encoder, which are not implemented.
 - Decoding more than 300 frames: qwen-tts decodes long speech in chunks of 300 frames with 25 frames of context, and Bumblebee decodes in one pass, which differs from it beyond 300 frames.
 - A serving, and generating all the frames in one compiled loop: the loop over frames is in Elixir, with one talker call and one frame call each.
 - Batches of more than one text.
@@ -90,6 +117,9 @@ MLX_ENABLE_TF32=0 TYPE=f32 BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/sna
 TYPE=bf16 BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/snapshot elixir emlx_1_7b.exs
 BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/snapshot elixir speak.exs
 BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/snapshot elixir bench.exs > outputs/bench.txt
+uv run reference_clone.py
+uv run reference_clone_1_7b.py path/to/base-snapshot
+BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/base-snapshot elixir clone_1_7b.exs
 ```
 
-The 1.7B scripts read the checkpoint from a local snapshot, so download `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` first with `hf download`.
+The 1.7B scripts read the checkpoint from a local snapshot, so download `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign`, and `Qwen/Qwen3-TTS-12Hz-1.7B-Base` for cloning, first with `hf download`.

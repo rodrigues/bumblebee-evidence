@@ -29,11 +29,12 @@ instruct_ids = ids.("<|im_start|>user\n#{reference["instruct"]}<|im_end|>\n")
 {:ok, decoder} = Bumblebee.load_model({:local, Path.join(snapshot, "speech_tokenizer")})
 spec = talker.spec
 
-{text_ids, codec_ids} = TextToSpeechQwen3TTS.prompt(spec, input_ids, instruct_ids, "portuguese")
+prompt = TextToSpeechQwen3TTS.prompt(spec, input_ids, instruct_ids, "portuguese")
+%{"text_ids" => text_ids, "codec_ids" => codec_ids} = prompt.inputs
 
 {microseconds, codes} =
   :timer.tc(fn ->
-    TextToSpeechQwen3TTS.generate(talker, predictor, text_ids, codec_ids,
+    TextToSpeechQwen3TTS.generate(talker, predictor, prompt,
       max_new_tokens: 400,
       strategy: :greedy,
       compiler: EXLA

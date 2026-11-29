@@ -26,10 +26,10 @@ snapshot = System.fetch_env!("SNAPSHOT")
 
 {:ok, talker} = Bumblebee.load_model({:local, snapshot}, type: :bf16)
 {:ok, predictor} = Bumblebee.load_model({:local, snapshot}, architecture: :code_predictor, type: :bf16)
-{text_ids, codec_ids} = TextToSpeechQwen3TTS.prompt(talker.spec, reference["input_ids"], reference["instruct_ids"], "portuguese")
+prompt = TextToSpeechQwen3TTS.prompt(talker.spec, reference["input_ids"], reference["instruct_ids"], "portuguese")
 
 for strategy <- [:greedy, {:sampling, top_k: 50, temperature: 0.9}] do
-  run = fn -> TextToSpeechQwen3TTS.generate(talker, predictor, text_ids, codec_ids, max_new_tokens: 100, strategy: strategy, compiler: Compiler) end
+  run = fn -> TextToSpeechQwen3TTS.generate(talker, predictor, prompt, max_new_tokens: 100, strategy: strategy, compiler: Compiler) end
   run.()
   {microseconds, codes} = :timer.tc(run)
   {frames, _} = Nx.shape(codes)

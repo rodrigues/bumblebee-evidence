@@ -49,18 +49,18 @@ samples = [
 ]
 
 # Compiles the models before timing
-{text_ids, codec_ids} = TextToSpeechQwen3TTS.prompt(talker.spec, ids.("<|im_start|>assistant\nOi.<|im_end|>\n<|im_start|>assistant\n"), nil, "portuguese")
-TextToSpeechQwen3TTS.generate(talker, predictor, text_ids, codec_ids, max_new_tokens: 2, compiler: Compiler)
+prompt = TextToSpeechQwen3TTS.prompt(talker.spec, ids.("<|im_start|>assistant\nOi.<|im_end|>\n<|im_start|>assistant\n"), nil, "portuguese")
+TextToSpeechQwen3TTS.generate(talker, predictor, prompt, max_new_tokens: 2, compiler: Compiler)
 
 rows =
   for {name, language, text, instruct} <- samples do
     input_ids = ids.("<|im_start|>assistant\n#{text}<|im_end|>\n<|im_start|>assistant\n")
     instruct_ids = ids.("<|im_start|>user\n#{instruct}<|im_end|>\n")
-    {text_ids, codec_ids} = TextToSpeechQwen3TTS.prompt(talker.spec, input_ids, instruct_ids, language)
+    prompt = TextToSpeechQwen3TTS.prompt(talker.spec, input_ids, instruct_ids, language)
 
     {microseconds, codes} =
       :timer.tc(fn ->
-        TextToSpeechQwen3TTS.generate(talker, predictor, text_ids, codec_ids, max_new_tokens: 600, seed: 0, compiler: Compiler)
+        TextToSpeechQwen3TTS.generate(talker, predictor, prompt, max_new_tokens: 600, seed: 0, compiler: Compiler)
       end)
 
     {decode_microseconds, %{waveform: waveform}} =

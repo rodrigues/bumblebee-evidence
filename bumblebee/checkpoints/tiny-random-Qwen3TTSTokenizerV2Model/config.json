@@ -9,6 +9,7 @@
     "codebook_dim": 16,
     "codebook_size": 32,
     "decoder_dim": 32,
+    "dtype": "float32",
     "head_dim": 8,
     "hidden_act": "silu",
     "hidden_size": 16,
@@ -33,13 +34,13 @@
     ]
   },
   "dtype": "float32",
-  "encode_downsample_rate": 12,
+  "encode_downsample_rate": 24,
   "encoder_config": {
-    "_frame_rate": null,
+    "_frame_rate": 1000,
     "attention_bias": false,
     "attention_dropout": 0.0,
     "audio_channels": 1,
-    "codebook_dim": 16,
+    "codebook_dim": 8,
     "codebook_size": 32,
     "compress": 2,
     "dilation_growth_rate": 2,
@@ -56,7 +57,7 @@
     "norm_eps": 1e-05,
     "num_attention_heads": 2,
     "num_filters": 4,
-    "num_hidden_layers": 1,
+    "num_hidden_layers": 2,
     "num_key_value_heads": 2,
     "num_quantizers": 4,
     "num_residual_layers": 1,
@@ -77,7 +78,7 @@
     "use_causal_conv": true,
     "use_conv_shortcut": false,
     "use_streaming": false,
-    "vector_quantization_hidden_dimension": 256
+    "vector_quantization_hidden_dimension": 8
   },
   "encoder_valid_num_quantizers": 4,
   "input_sample_rate": 24000,
