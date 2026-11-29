@@ -4,8 +4,9 @@ This repository backs the change that lets Elixir speak text with Qwen3-TTS in B
 
 - `Bumblebee.Audio.Qwen3TTS`, with the talker, which predicts the first code of each frame, as `:for_speech_generation`, and the code predictor, which predicts the other codes of the frame, as `:code_predictor`, both from one checkpoint.
 - `Bumblebee.Audio.Qwen3TTSTokenizer`, the speech tokenizer's decoder, which turns frames of codes into a 24 kHz waveform, as `:decoder`.
-- `Bumblebee.Audio.TextToSpeechQwen3TTS`, which builds the voice design prompt and generates frames greedily or by sampling, each frame in one compiled call after the talker's.
-- `Bumblebee.Audio.text_to_speech_qwen3_tts/6`, the serving, which takes the talker, the code predictor, the decoder, a tokenizer and a generation config, and turns a text into audio.
+- `Bumblebee.Audio.TextToSpeechQwen3TTS`, which builds the voice design prompt and generates all the frames in one compiled loop, built as `Bumblebee.Text.Generation` is and with its logits processors, greedily or by sampling.
+- `Bumblebee.Audio.text_to_speech_qwen3_tts/6`, the serving, which takes the talker, the code predictor, the decoder, a tokenizer and a generation config, and turns a text, or a list of texts, into audio, with `:compile` as the other generation servings.
+- `:repetition_penalty` in `Bumblebee.Text.GenerationConfig`, with its logits processor, shared with text generation, because Qwen3-TTS's generation config sets it.
 
 The reference is qwen-tts 0.1.1, Qwen's own package, on transformers 4.57.3: transformers has no Qwen3-TTS model.
 
@@ -49,13 +50,13 @@ qwen-tts samples by default, which is what [`speak.exs`](bumblebee/speak.exs) do
 
 ## The serving
 
-[`serving.exs`](bumblebee/serving.exs) runs the serving as its documentation does, loading everything from the Hub, with the checkpoint's own generation config: sampling with top 50 and temperature 0.9.
+[`serving.exs`](bumblebee/serving.exs) runs the serving as its documentation does, loading everything from the Hub, with the checkpoint's own generation config: sampling with top 50, temperature 0.9 and repetition penalty 1.05.
 It speaks a sentence of Pride and Prejudice from seed 0 in float32 on EXLA, and Bumblebee's Whisper serving transcribes the result ([`serving.md`](bumblebee/outputs/serving.md)):
 
 | Check | Result |
 |---|---|
-| audio | [serving.wav](bumblebee/outputs/serving.wav), 7.0 s |
-| time on the CPU, compiling included | 33.4 s |
+| audio | [serving.wav](bumblebee/outputs/serving.wav), 9.4 s |
+| time on the CPU, compiling included | 45.8 s |
 | Whisper large-v3-turbo transcript | word for word, without two commas |
 
 ## Speed on the GPU
@@ -64,31 +65,30 @@ It speaks a sentence of Pride and Prejudice from seed 0 in float32 on EXLA, and 
 
 | Type | MLX_ENABLE_TF32 | Frames identical | Per frame | Speed |
 |---|---|---|---|---|
-| float32 | 0 | all 399 | 87.5 ms | 0.91 times real time |
-| bfloat16 | default | none | 42.0 ms | 1.9 times real time |
+| float32 | 0 | all 399 | 83.5 ms | 0.96 times real time |
+| bfloat16 | default | none | 47.8 ms | 1.7 times real time |
 
 A frame is 80 ms of audio.
 In bfloat16 the first code already differs from float32's, so bfloat16 is judged by what it says instead.
 
-[`speak.exs`](bumblebee/speak.exs) samples, with qwen-tts's defaults (top 50, temperature 0.9, repetition penalty 1.05), in bfloat16 on EMLX ([`speak.md`](bumblebee/outputs/speak.md)):
+[`speak.exs`](bumblebee/speak.exs) runs the serving with `:compile`, sampling with qwen-tts's defaults (top 50, temperature 0.9, repetition penalty 1.05), in bfloat16 on EMLX ([`speak.md`](bumblebee/outputs/speak.md)):
 
-| Sample | Audio | Generation |
+| Sample | Audio | Time, decoding included |
 |---|---|---|
-| [pt-narrator](bumblebee/outputs/speak-pt-narrator.wav) | 10.9 s | 6.1 s |
-| [en-narrator](bumblebee/outputs/speak-en-narrator.wav) | 8.2 s | 4.7 s |
+| [pt-narrator](bumblebee/outputs/speak-pt-narrator.wav) | 15.7 s | 10.2 s |
+| [en-narrator](bumblebee/outputs/speak-en-narrator.wav) | 7.4 s | 4.9 s |
 
 Whisper large-v3-turbo transcribes both word for word.
 
-[`bench.exs`](bumblebee/bench.exs) times 100 frames after a first run that compiles ([`bench.txt`](bumblebee/outputs/bench.txt)): 39.6 ms per frame greedy and 41.9 ms sampling.
-Sampling used to take about 120 ms per frame, because drawing random numbers costs about 5 ms a call on EMLX and each frame drew 16 times; each frame now draws all its numbers in one call, and samples with the Gumbel-max trick, the argmax of the logits plus -log(-log(u)) noise.
+[`bench.exs`](bumblebee/bench.exs) times 100 frames after a first run that compiles ([`bench.txt`](bumblebee/outputs/bench.txt)): 46.9 ms per frame greedy and 50.7 ms sampling.
+Before generation became one compiled loop, with a loop over frames in Elixir, it took 39.6 ms and 41.9 ms; on EMLX in bfloat16 the compiled loop is about 20% slower, and in float32 about 5% faster.
+Drawing random numbers costs about 5 ms a call on EMLX, so each frame draws all its numbers in one call, and samples each code by inverting the cumulative distribution of its processed logits.
 qwen-tts in PyTorch on the same GPU samples at about real time.
 
 ## Not done
 
 - Voice cloning: the Base checkpoints need the speech tokenizer's encoder and a speaker encoder, which are not implemented.
 - Decoding more than 300 frames: qwen-tts decodes long speech in chunks of 300 frames with 25 frames of context, and Bumblebee decodes in one pass, which differs from it beyond 300 frames.
-- Generating all the frames in one compiled loop: the loop over frames is in Elixir, with one talker call and one frame call each, also inside the serving.
-- Batches of more than one text.
 
 ## Reproduce
 

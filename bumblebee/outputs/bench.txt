@@ -1,2 +1,2 @@
-:greedy: 100 frames, 39.6 ms per frame
-{:sampling, [top_k: 50, temperature: 0.9]}: 100 frames, 41.9 ms per frame
+%{type: :greedy_search}: 100 frames, 46.9 ms per frame
+%{type: :multinomial_sampling, top_k: 50}: 100 frames, 50.7 ms per frame
