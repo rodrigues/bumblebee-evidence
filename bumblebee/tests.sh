@@ -7,7 +7,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 cd "$BUMBLEBEE_PATH"
 local_tests=""
 trap 'rm -f $local_tests' EXIT
-for pair in qwen3_tts:Qwen3TTS qwen3_tts_tokenizer:Qwen3TTSTokenizer text_to_speech_qwen3_tts:TextToSpeechQwen3TTS; do
+for pair in qwen3_tts:Qwen3TTS qwen3_tts_tokenizer:Qwen3TTSTokenizer qwen3_tts_featurizer:Qwen3TTSFeaturizer text_to_speech_qwen3_tts:TextToSpeechQwen3TTS; do
   name=${pair%%:*}
   module=${pair##*:}
   local_test=test/bumblebee/audio/${name}_local_test.exs

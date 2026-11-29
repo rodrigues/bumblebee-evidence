@@ -6,7 +6,7 @@ This repository backs the change that lets Elixir speak text with Qwen3-TTS in B
 - `Bumblebee.Audio.Qwen3TTSTokenizer`, the speech tokenizer's decoder, which turns frames of codes into a 24 kHz waveform, as `:decoder`.
 - `Bumblebee.Audio.TextToSpeechQwen3TTS`, which builds the voice design prompt and generates frames greedily or by sampling, each frame in one compiled call after the talker's.
 - For cloning, the speaker encoder of the Base checkpoints, as `:speaker_encoder`, with `Bumblebee.Audio.Qwen3TTSFeaturizer` for its mel spectrogram; the speech tokenizer's encoder, from Kyutai's Mimi codec, as `:encoder`; and the clone prompts, from the speaker embedding alone or fully, from a recording's codes and transcript.
-- `Bumblebee.Audio.text_to_speech_qwen3_tts/6`, the serving, which takes the talker, the code predictor, the decoder, a tokenizer and a generation config, and turns a text into audio.
+- `Bumblebee.Audio.text_to_speech_qwen3_tts/6`, the serving, which takes the talker, the code predictor, the decoder, a tokenizer and a generation config, and turns a text into audio; on the clone branch, it also takes the speaker encoder, its featurizer and the encoder as options, and clones the voice of a `:reference` recording.
 
 The reference is qwen-tts 0.1.1, Qwen's own package, on transformers 4.57.3: transformers has no Qwen3-TTS model.
 
@@ -102,6 +102,18 @@ From the embedding alone, the man's clone runs on past the sentence to the 400-f
 
 The audio must be at 24 kHz: qwen-tts resamples with soxr, which Nx cannot match exactly, so resampling is left to the caller.
 
+### Through the serving
+
+[`reference_serving_clone_1_7b.py`](bumblebee/reference_serving_clone_1_7b.py) clones each voice fully with qwen-tts's own `generate_voice_clone`, greedily in float32 on the CPU; it decodes the recording's codes and the generated ones together and cuts the recording's part off.
+[`clone_serving.exs`](bumblebee/clone_serving.exs) does the same through the serving, as its documentation does, loading everything from the Hub, and Bumblebee's Whisper serving transcribes the result ([`serving-clone.md`](bumblebee/outputs/serving-clone.md)):
+
+| Voice | Bumblebee | qwen-tts | Samples | Max abs difference | Whisper large-v3-turbo transcript |
+|---|---|---|---|---|---|
+| man | [serving-clone-designed-man-1.7b.wav](bumblebee/outputs/serving-clone-designed-man-1.7b.wav) | [reference-serving-clone-designed-man-1.7b.wav](bumblebee/outputs/reference-serving-clone-designed-man-1.7b.wav) | 184320, both | 3.0e-5, one 16-bit step | word for word |
+| woman | [serving-clone-designed-woman-1.7b.wav](bumblebee/outputs/serving-clone-designed-woman-1.7b.wav) | [reference-serving-clone-designed-woman-1.7b.wav](bumblebee/outputs/reference-serving-clone-designed-woman-1.7b.wav) | 151680, both | 3.0e-5, one 16-bit step | word for word |
+
+The script reads the WAV files through ffmpeg, which is also how a caller can resample a recording to 24 kHz.
+
 ## Speed on the GPU
 
 [`emlx_1_7b.exs`](bumblebee/emlx_1_7b.exs) repeats the greedy run on EMLX ([`results-emlx-1.7b.md`](bumblebee/outputs/results-emlx-1.7b.md)):
@@ -132,6 +144,7 @@ qwen-tts in PyTorch on the same GPU samples at about real time.
 - Decoding more than 300 frames: qwen-tts decodes long speech in chunks of 300 frames with 25 frames of context, and Bumblebee decodes in one pass, which differs from it beyond 300 frames.
 - Generating all the frames in one compiled loop: the loop over frames is in Elixir, with one talker call and one frame call each, also inside the serving.
 - Batches of more than one text.
+- A `:reference` given as `{:file, path}`: the serving takes a tensor at 24 kHz, and Whisper's serving reads files through ffmpeg in a helper of its own, which would have to move to shared code.
 
 ## Reproduce
 
@@ -149,7 +162,9 @@ uv run reference_clone.py
 uv run design_voice_1_7b.py path/to/snapshot
 uv run reference_clone_1_7b.py path/to/base-snapshot
 BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/base-snapshot elixir clone_1_7b.exs
+uv run reference_serving_clone_1_7b.py path/to/base-snapshot
+BUMBLEBEE_PATH=path/to/bumblebee elixir clone_serving.exs
 BUMBLEBEE_PATH=path/to/bumblebee elixir serving.exs
 ```
 
-The other 1.7B scripts read the checkpoint from a local snapshot, so download `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign`, and `Qwen/Qwen3-TTS-12Hz-1.7B-Base` for cloning, first with `hf download`; `serving.exs` loads from the Hub, and needs `ffmpeg` for Whisper to read the audio.
+The other 1.7B scripts read the checkpoint from a local snapshot, so download `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign`, and `Qwen/Qwen3-TTS-12Hz-1.7B-Base` for cloning, first with `hf download`; `serving.exs` and `clone_serving.exs` load from the Hub, and need `ffmpeg` to read the audio.
