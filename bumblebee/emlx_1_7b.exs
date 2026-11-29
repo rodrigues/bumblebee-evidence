@@ -29,12 +29,20 @@ type = String.to_atom(System.fetch_env!("TYPE"))
 {:ok, talker} = Bumblebee.load_model({:local, snapshot}, type: type)
 {:ok, predictor} = Bumblebee.load_model({:local, snapshot}, architecture: :code_predictor, type: type)
 prompt = TextToSpeechQwen3TTS.prompt(talker.spec, reference["input_ids"], reference["instruct_ids"], "portuguese")
-generate = fn max -> TextToSpeechQwen3TTS.generate(talker, predictor, prompt, max_new_tokens: max, strategy: :greedy, compiler: Compiler) end
+{:ok, generation_config} = Bumblebee.load_generation_config({:local, snapshot})
+generation_config = Bumblebee.configure(generation_config, max_new_tokens: 400, strategy: %{type: :greedy_search})
+generate = TextToSpeechQwen3TTS.build_generate(talker.model, predictor.model, talker.spec, generation_config)
+generate = Nx.Defn.jit(generate, compiler: Compiler)
+params = %{talker: talker.params, code_predictor: predictor.params}
 
-# The first run compiles the models
-generate.(2)
-{microseconds, codes} = :timer.tc(fn -> generate.(400) end)
-codes = Nx.to_list(codes)
+inputs = TextToSpeechQwen3TTS.batch_inputs([prompt], [0])
+
+# MLX is lazy, so the result is read inside the timed function, and the first run compiles
+run = fn -> generate.(params, inputs) |> Nx.backend_transfer(Nx.BinaryBackend) end
+run.()
+{microseconds, %{codes: codes, length: length}} = :timer.tc(run)
+num_frames = Nx.to_number(length[0])
+codes = Nx.to_list(codes[0][0..(num_frames - 1)])
 identical = Enum.zip(codes, reference["codes"]) |> Enum.take_while(fn {a, b} -> a == b end) |> length()
 seconds = microseconds / 1.0e6
 audio = length(codes) * 1920 / 24_000

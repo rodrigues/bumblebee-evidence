@@ -28,10 +28,20 @@ snapshot = System.fetch_env!("SNAPSHOT")
 {:ok, predictor} = Bumblebee.load_model({:local, snapshot}, architecture: :code_predictor, type: :bf16)
 prompt = TextToSpeechQwen3TTS.prompt(talker.spec, reference["input_ids"], reference["instruct_ids"], "portuguese")
 
-for strategy <- [:greedy, {:sampling, top_k: 50, temperature: 0.9}] do
-  run = fn -> TextToSpeechQwen3TTS.generate(talker, predictor, prompt, max_new_tokens: 100, strategy: strategy, compiler: Compiler) end
+{:ok, generation_config} = Bumblebee.load_generation_config({:local, snapshot})
+params = %{talker: talker.params, code_predictor: predictor.params}
+
+inputs = TextToSpeechQwen3TTS.batch_inputs([prompt], [0])
+
+# The generation config has qwen-tts's sampling defaults: top 50, temperature 0.9, repetition penalty 1.05
+for strategy <- [%{type: :greedy_search}, %{type: :multinomial_sampling, top_k: 50}] do
+  config = Bumblebee.configure(generation_config, max_new_tokens: 100, strategy: strategy)
+  generate = TextToSpeechQwen3TTS.build_generate(talker.model, predictor.model, talker.spec, config)
+  generate = Nx.Defn.jit(generate, compiler: Compiler)
+  # MLX is lazy, so the result is read inside the timed function
+  run = fn -> generate.(params, inputs) |> Nx.backend_transfer(Nx.BinaryBackend) end
   run.()
-  {microseconds, codes} = :timer.tc(run)
-  {frames, _} = Nx.shape(codes)
+  {microseconds, %{length: length}} = :timer.tc(run)
+  frames = Nx.to_number(length[0])
   IO.puts("#{inspect(strategy)}: #{frames} frames, #{Float.round(microseconds / 1000 / frames, 1)} ms per frame")
 end

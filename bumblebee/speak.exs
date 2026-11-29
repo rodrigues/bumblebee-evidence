@@ -1,4 +1,4 @@
-# Speaks a Portuguese and an English sentence with sampling, as qwen-tts does by default, in bfloat16 on EMLX, entirely in Bumblebee,
+# Speaks a Portuguese and an English sentence through Bumblebee.Audio.text_to_speech_qwen3_tts/6, compiled with :compile, sampling as qwen-tts does by default, in bfloat16 on EMLX,
 # and writes outputs/speak-*.wav with the generation time in outputs/speak.md.
 # Run with: BUMBLEBEE_PATH=path/to/bumblebee SNAPSHOT=path/to/snapshot elixir speak.exs
 Mix.install([
@@ -19,17 +19,22 @@ defmodule Compiler do
 end
 
 Nx.global_default_backend({EMLX.Backend, device: :gpu})
-alias Bumblebee.Audio.TextToSpeechQwen3TTS
 snapshot = System.fetch_env!("SNAPSHOT")
 
 {:ok, tokenizer} = Bumblebee.load_tokenizer({:hf, "Qwen/Qwen3-0.6B"})
-tokenizer = Bumblebee.configure(tokenizer, add_special_tokens: false)
-ids = fn text -> Bumblebee.apply_tokenizer(tokenizer, text)["input_ids"] |> Nx.to_flat_list() end
-
 {:ok, talker} = Bumblebee.load_model({:local, snapshot}, type: :bf16)
 {:ok, predictor} = Bumblebee.load_model({:local, snapshot}, architecture: :code_predictor, type: :bf16)
 {:ok, decoder} = Bumblebee.load_model({:local, Path.join(snapshot, "speech_tokenizer")})
-{_, decode} = Axon.build(decoder.model, compiler: Compiler)
+
+# The generation config has qwen-tts's sampling defaults: top 50, temperature 0.9, repetition penalty 1.05
+{:ok, generation_config} = Bumblebee.load_generation_config({:local, snapshot})
+generation_config = Bumblebee.configure(generation_config, max_new_tokens: 600)
+
+serving =
+  Bumblebee.Audio.text_to_speech_qwen3_tts(talker, predictor, decoder, tokenizer, generation_config,
+    compile: [batch_size: 1, sequence_length: 128],
+    defn_options: [compiler: Compiler]
+  )
 
 wav = fn samples, rate ->
   data = samples |> Nx.multiply(32767) |> Nx.round() |> Nx.as_type(:s16) |> Nx.to_binary()
@@ -48,34 +53,22 @@ samples = [
    "A warm, clear British narrator, middle-aged woman, reading a novel aloud."}
 ]
 
-# Compiles the models before timing
-prompt = TextToSpeechQwen3TTS.prompt(talker.spec, ids.("<|im_start|>assistant\nOi.<|im_end|>\n<|im_start|>assistant\n"), nil, "portuguese")
-TextToSpeechQwen3TTS.generate(talker, predictor, prompt, max_new_tokens: 2, compiler: Compiler)
+# Compiles generation before timing
+Nx.Serving.run(serving, %{text: "Oi.", language: "portuguese", seed: 0})
 
 rows =
   for {name, language, text, instruct} <- samples do
-    input_ids = ids.("<|im_start|>assistant\n#{text}<|im_end|>\n<|im_start|>assistant\n")
-    instruct_ids = ids.("<|im_start|>user\n#{instruct}<|im_end|>\n")
-    prompt = TextToSpeechQwen3TTS.prompt(talker.spec, input_ids, instruct_ids, language)
-
-    {microseconds, codes} =
-      :timer.tc(fn ->
-        TextToSpeechQwen3TTS.generate(talker, predictor, prompt, max_new_tokens: 600, seed: 0, compiler: Compiler)
-      end)
-
-    {decode_microseconds, %{waveform: waveform}} =
-      :timer.tc(fn -> decode.(decoder.params, %{"audio_codes" => Nx.new_axis(codes, 0)}) end)
-
-    File.write!(Path.join(__DIR__, "outputs/speak-#{name}.wav"), wav.(waveform[0], decoder.spec.sample_rate))
-    {frames, _} = Nx.shape(codes)
-    "| #{name} | #{Float.round(frames * 1920 / 24_000, 1)} s | #{Float.round(microseconds / 1.0e6, 1)} s | #{Float.round(decode_microseconds / 1.0e6, 1)} s |"
+    input = %{text: text, instruct: instruct, language: language, seed: 0}
+    {microseconds, %{audio: audio, sampling_rate: rate}} = :timer.tc(fn -> Nx.Serving.run(serving, input) end)
+    File.write!(Path.join(__DIR__, "outputs/speak-#{name}.wav"), wav.(audio, rate))
+    "| #{name} | #{Float.round(Nx.size(audio) / rate, 1)} s | #{Float.round(microseconds / 1.0e6, 1)} s |"
   end
 
 report = """
-# Sampling in bfloat16 on EMLX, GPU
+# Sampling from seed 0 through the serving, compiled for prompts of up to 128 tokens, in bfloat16 on EMLX, GPU
 
-| Sample | Audio | Generation | Decoding |
-|---|---|---|---|
+| Sample | Audio | Time, decoding included |
+|---|---|---|
 #{Enum.join(rows, "\n")}
 """
 

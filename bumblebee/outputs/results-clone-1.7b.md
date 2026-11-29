@@ -11,9 +11,9 @@
 
 | Greedy generation | Frames | Identical frames | Time on the CPU |
 |---|---|---|---|
-| from the speaker embedding alone | 400 (reference 399) | first 399 | 74.3 s |
-| fully | 96 (reference 96) | first 96 | 18.3 s |
-| fully, from qwen-tts's embedding and codes | 96 (reference 96) | first 96 | 16.8 s |
+| from the speaker embedding alone | 400 (reference 399) | first 399 | 74.5 s |
+| fully | 96 (reference 96) | first 96 | 26.2 s |
+| fully, from qwen-tts's embedding and codes | 96 (reference 96) | first 96 | 15.7 s |
 
 qwen-tts took 38.9 s and 9.5 s.
 
@@ -28,8 +28,8 @@ qwen-tts took 38.9 s and 9.5 s.
 
 | Greedy generation | Frames | Identical frames | Time on the CPU |
 |---|---|---|---|
-| from the speaker embedding alone | 89 (reference 89) | first 89 | 15.0 s |
-| fully | 79 (reference 79) | first 79 | 14.1 s |
-| fully, from qwen-tts's embedding and codes | 79 (reference 79) | first 79 | 13.5 s |
+| from the speaker embedding alone | 89 (reference 89) | first 89 | 14.3 s |
+| fully | 79 (reference 79) | first 79 | 23.5 s |
+| fully, from qwen-tts's embedding and codes | 79 (reference 79) | first 79 | 13.1 s |
 
 qwen-tts took 9.0 s and 8.2 s.

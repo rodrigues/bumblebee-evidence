@@ -4,5 +4,5 @@ Text: I wasn't on the flatboard before the truck roared off; I lurched, a rider 
 
 | Voice | Samples | Max abs difference to qwen-tts | Time, compiling included | Whisper large-v3-turbo transcript |
 |---|---|---|---|---|
-| designed-man | 184320 (reference 184320) | 3.0e-5 | 24.4 s | I wasn't on the flatboard before the truck roared off. I lurched. A rider grabbed me, and I sat down. |
-| designed-woman | 151680 (reference 151680) | 3.0e-5 | 16.6 s | I wasn't on the flatboard before the truck roared off. I lurched. A rider grabbed me and I sat down. |
+| designed-man | 184320 (reference 184320) | 3.0e-5 | 28.1 s | I wasn't on the flatboard before the truck roared off. I lurched. A rider grabbed me, and I sat down. |
+| designed-woman | 151680 (reference 151680) | 3.0e-5 | 25.2 s | I wasn't on the flatboard before the truck roared off. I lurched. A rider grabbed me and I sat down. |

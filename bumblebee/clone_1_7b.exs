@@ -36,13 +36,19 @@ identical = fn codes, reference_codes ->
   Enum.zip(codes, reference_codes) |> Enum.take_while(fn {a, b} -> a == b end) |> length()
 end
 
-run = fn prompt ->
-  {microseconds, codes} =
-    :timer.tc(fn ->
-      TextToSpeechQwen3TTS.generate(talker, predictor, prompt, max_new_tokens: 400, strategy: :greedy, compiler: EXLA)
-    end)
+# The generation config has qwen-tts's repetition penalty, 1.05
+{:ok, generation_config} = Bumblebee.load_generation_config({:local, snapshot})
+generation_config = Bumblebee.configure(generation_config, max_new_tokens: 400, strategy: %{type: :greedy_search})
+generate = TextToSpeechQwen3TTS.build_generate(talker.model, predictor.model, talker.spec, generation_config)
+generate = Nx.Defn.jit(generate, compiler: EXLA)
+params = %{talker: talker.params, code_predictor: predictor.params}
 
-  {Nx.to_list(codes), microseconds / 1.0e6}
+run = fn prompt ->
+  {microseconds, %{codes: codes, length: length}} =
+    :timer.tc(fn -> generate.(params, TextToSpeechQwen3TTS.batch_inputs([prompt], [0])) end)
+
+  num_frames = Nx.to_number(length[0])
+  {Nx.to_list(codes[0][0..(num_frames - 1)]), microseconds / 1.0e6}
 end
 
 wav = fn samples, rate ->
